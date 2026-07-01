@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ikue 髪質診断</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: #FDFBF9;
+    color: #2D2926;
+    max-width: 480px;
+    margin: 0 auto;
+    overflow-x: hidden;
+  }
+  button { font-family: inherit; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { animation: fadeInUp 0.5s ease forwards; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const C = {
+  bg: "#FDFBF9", card: "#F5F0EB", gold: "#B89B71", goldDark: "#8B7355",
+  goldLight: "#E8DED3", text: "#2D2926", textSub: "#6B635B", white: "#FFFFFF",
+};
+
+const questions = [
+  {
+    id: "damage1", label: "Q1", question: "今の髪、一番気になるのは？",
+    subtext: "直感で選んでください",
+    options: [
+      { text: "特にないけど、もっとよくしたい", icon: "✨", value: "low" },
+      { text: "パサつき・まとまりが悪い", icon: "💨", value: "mid" },
+      { text: "毛先の引っかかり・切れ毛・枝毛", icon: "⚡", value: "high" },
+    ],
+  },
+  {
+    id: "damage2", label: "Q2", question: "カラーやパーマの頻度は？",
+    subtext: "最近1年間で考えてください",
+    options: [
+      { text: "していない or 半年以上空く", icon: "🌿", value: "low" },
+      { text: "2〜3ヶ月に1回くらい", icon: "🎨", value: "mid" },
+      { text: "毎月 or ブリーチ歴あり", icon: "💎", value: "high" },
+    ],
+  },
+  {
+    id: "heat", label: "Q3", question: "ヘアアイロンやコテ、\nどのくらい使う？",
+    subtext: "ドライヤーは含みません",
+    options: [
+      { text: "ほぼ使わない", icon: "🍃", value: "none" },
+      { text: "週2〜3回", icon: "〰️", value: "some" },
+      { text: "ほぼ毎日", icon: "🔥", value: "daily" },
+    ],
+  },
+  {
+    id: "texture", label: "Q4", question: "理想の仕上がりは？",
+    subtext: "なりたい髪をイメージして",
+    options: [
+      { text: "軽くてサラサラ", icon: "🪶", value: "sara" },
+      { text: "ツヤっぽく綺麗に見える髪", icon: "💫", value: "tsuya" },
+      { text: "しっとりまとまって広がらない", icon: "🌙", value: "shittori" },
+    ],
+  },
+  {
+    id: "lifestyle", label: "Q5", question: "朝のヘアケアにかけられる時間は？",
+    subtext: "あなたのライフスタイルに合わせて",
+    options: [
+      { text: "5分以内でパパッと", icon: "⏱️", value: "quick" },
+      { text: "10分くらいはかける", icon: "☕", value: "normal" },
+      { text: "しっかり時間をかけたい", icon: "🪞", value: "full" },
+    ],
+  },
+];
+
+function calcDamage(a) {
+  let s = 0;
+  if (a.damage1 === "mid") s += 1; else if (a.damage1 === "high") s += 2;
+  if (a.damage2 === "mid") s += 1; else if (a.damage2 === "high") s += 2;
+  if (a.heat === "some" || a.heat === "daily") s += 1;
+  if (s <= 1) return "low";
+  if (s <= 3) return "mid";
+  return "high";
+}
+
+const results = {
+  low_sara: {
+    type: "A", name: "シンプルケア型", tagline: "必要なのは、良い土台だけ。",
+    description: "あなたの髪は健康的で、大きなダメージはありません。今必要なのは「足しすぎないケア」。シャンプーの段階で水分をしっかり補給しながら、不要な負担をかけない。ikueの「引き算のヘアケア」を最も体現するタイプです。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "コラーゲン×ヒアルロン酸×リピジュアのトリプル保湿。洗うたびにうるおいの土台をつくる。", price: "¥1,800" },
+    ],
+    tip: "「シャンプーだけで充分」と言える髪は、実はとても理想的。今の状態をキープするために、洗浄で奪わないシャンプーを選ぶことが一番大切です。",
+  },
+  low_tsuya: {
+    type: "B", name: "ベーシックケア型", tagline: "土台＋補修で、毎日がサロン帰り。",
+    description: "髪の状態は良好ですが、もう一段ツヤとまとまりが欲しいあなた。シャンプーで水分を入れ、トリートメントで内部補修する2ステップが最適。コーティングに頼らず、芯からうるおう髪へ。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "トリートメントの浸透を高める土台づくり。", price: "¥1,800" },
+      { name: "デイリーケアトリートメント", role: "浸透補修", desc: "ホホバ×マカデミアオイルで内部から補修。毎日使っても重くならない設計。", price: "¥1,800" },
+    ],
+    tip: "コーティング系のトリートメントとの違いは「使い続けるほど差が出る」こと。1週間後、2週間後の変化を楽しんでください。",
+  },
+  low_shittori: {
+    type: "B", name: "ベーシックケア型", tagline: "土台＋補修で、毎日がサロン帰り。",
+    description: "髪の状態は良好ですが、もう少ししっとりとしたまとまりが欲しいあなた。シャンプーとトリートメントの2ステップで、内側からうるおいを積み重ねていく設計です。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "リピジュア配合。ヒアルロン酸の2倍の保湿力で、洗い上がりからしっとり。", price: "¥1,800" },
+      { name: "デイリーケアトリートメント", role: "浸透補修", desc: "コーティングに頼らず芯から補修。カラーの色持ちにも。", price: "¥1,800" },
+    ],
+    tip: "まずはこの2本で土台を整えて。物足りなさを感じたら、ミルクを足すタイミングです。",
+  },
+  mid_sara: {
+    type: "C", name: "ツヤ仕上げ型", tagline: "ダメージを隠すんじゃない、治していく。",
+    description: "カラーやアイロンのダメージが蓄積しはじめています。パサつきの原因は水分不足だけじゃなく、脂質（CMC）の流出も。シャンプー＋トリートメントで土台を整えたら、オイルで脂質を補給して軽やかなツヤを。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "ダメージで失われた水分を「与える＋奪わない」Wアプローチで補給。", price: "¥1,800" },
+      { name: "デイリーケアトリートメント", role: "浸透補修", desc: "ヘマチン配合で内部構造を補修。使うほどに髪が整っていく。", price: "¥1,800" },
+      { name: "ヘアケアエアリーオイル", role: "脂質補給", desc: "5種セラミドでCMCを補給。サラサラなのにツヤが出る、軽い仕上がり。", price: "¥1,800" },
+    ],
+    tip: "オイルはドライヤー前に中間〜毛先に2プッシュ。ヘアアイロン前に使うと熱ダメージの予防にもなります。",
+  },
+  mid_tsuya: {
+    type: "C", name: "ツヤ仕上げ型", tagline: "ダメージを隠すんじゃない、治していく。",
+    description: "カラーやアイロンで失われたツヤを取り戻したいあなた。表面のコーティングではなく、CMC（細胞間脂質）から補給することで、自分の髪本来のツヤが蘇ります。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "美容液で洗う感覚。モチモチの泡がうるおいを守る。", price: "¥1,800" },
+      { name: "デイリーケアトリートメント", role: "浸透補修", desc: "ポリ-ε-リシン配合でカラーの色持ちにもアプローチ。", price: "¥1,800" },
+      { name: "ヘアケアエアリーオイル", role: "脂質補給", desc: "5種セラミド×18MEA。キューティクルを整えてツヤを引き出す。", price: "¥1,800" },
+    ],
+    tip: "γ-ドコサラクトン配合で、ドライヤーの熱を味方にしてキューティクルを補修します。",
+  },
+  mid_shittori: {
+    type: "D", name: "うるおい重視型", tagline: "広がりの原因に、内側から手を打つ。",
+    description: "パサつきや広がりが気になるのは、髪内部の水分と脂質が不足しているサイン。シャンプーで水分を入れ、トリートメントで補修し、ミルクで脂質を補給。しっとりまとまる髪へ。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "ポリクオタニウム-73がダメージ部分だけに吸着。蓄積しない設計。", price: "¥1,800" },
+      { name: "デイリーケアトリートメント", role: "浸透補修", desc: "ホホバ×マカデミアオイルが髪内部に浸透。軽いのにまとまる。", price: "¥1,800" },
+      { name: "ヘアケアエッセンスミルク", role: "脂質補給", desc: "5種セラミド＋ラノリン脂肪酸でCMCを補給。しっとりまとまる仕上がり。", price: "¥1,800" },
+    ],
+    tip: "ミルクはドライヤー前に2プッシュ、乾燥が気になる部分には仕上げにもう1プッシュ。",
+  },
+  high_sara: {
+    type: "E", name: "フルケア・ツヤ型", tagline: "本気で立て直す、4ステップ。",
+    description: "ブリーチやハイトーンカラー、毎日のアイロンで髪の内部構造がかなり傷んでいます。水分→脂質→ケラチン、失われた順番に補うikueの4ステップが最も効果を発揮するタイプ。週1〜2回のマスクで集中補修を。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "ダメージヘアの土台を整える第一歩。ヘマチンが髪の構造を内部から支える。", price: "¥1,800" },
+      { name: "デイリーケアトリートメント", role: "浸透補修", desc: "毎日の補修でダメージの進行を抑える。コーティング非依存で蓄積リスクなし。", price: "¥1,800" },
+      { name: "ヘアケアエアリーオイル", role: "脂質補給", desc: "5種セラミドでCMCを再建。軽やかなツヤとサラサラ感を両立。", price: "¥1,800" },
+      { name: "ディープケアマスク", role: "ケラチン補修", desc: "4種ケラチン＋トステアで擬似キューティクルを形成。うねり・アホ毛も改善。週1〜2回。", price: "¥1,800" },
+    ],
+    tip: "マスクはトリートメントの代わりに使用。シャンプー後に軽く水を切り、髪全体になじませてすすいでください。",
+  },
+  high_tsuya: {
+    type: "E", name: "フルケア・ツヤ型", tagline: "本気で立て直す、4ステップ。",
+    description: "深刻なダメージがあっても、正しい順番でケアすれば髪は変わります。水分→浸透補修→脂質→ケラチン。美容室の施術と同じ発想を、毎日の自宅ケアに。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "サガラメエキスが頭皮のセラミド産生を促進。土台から健やかに。", price: "¥1,800" },
+      { name: "デイリーケアトリートメント", role: "浸透補修", desc: "リピジュア配合で洗い流した後もうるおいが持続。", price: "¥1,800" },
+      { name: "ヘアケアエアリーオイル", role: "脂質補給", desc: "アルガンオイル×ツバキ油で自然なツヤ。べたつかない軽い使用感。", price: "¥1,800" },
+      { name: "ディープケアマスク", role: "ケラチン補修", desc: "4種ケラチン＋2種シルクがダメージ毛を集中リペア。週1〜2回の特別ケア。", price: "¥1,800" },
+    ],
+    tip: "ハイダメージ毛は最初の1〜2週間で手触りの変化を感じ、1ヶ月後にはっきり違いが出ます。",
+  },
+  high_shittori: {
+    type: "F", name: "フルケア・しっとり型", tagline: "あきらめかけた髪も、ここから。",
+    description: "ブリーチ・縮毛矯正・日々の熱ダメージで、水分も脂質もケラチンも不足している状態。ikueの4ステップをフル活用して、失われたものを一つずつ取り戻していきます。ミルクのしっとり感で広がりも抑えます。",
+    products: [
+      { name: "ベースケアシャンプー", role: "水分補給", desc: "疎水化コポリマーがトリートメントの吸着効率を高める。ダメージ毛ほど効果を実感。", price: "¥1,800" },
+      { name: "デイリーケアトリートメント", role: "浸透補修", desc: "ヘマチンが髪の内部構造を補強。繰り返すほどに芯からしなやかに。", price: "¥1,800" },
+      { name: "ヘアケアエッセンスミルク", role: "脂質補給", desc: "5種セラミド＋コメタンパク＋エンドウタンパクで集中保湿。しっとりまとまる。", price: "¥1,800" },
+      { name: "ディープケアマスク", role: "ケラチン補修", desc: "トステア配合で擬似キューティクルを形成。うねり・パヤ毛を根本から改善。", price: "¥1,800" },
+    ],
+    tip: "最初はマスクを週2回使い、髪の状態が整ってきたら週1回に。「育てていくケア」がikueの本質です。",
+  },
+};
+
+function App() {
+  const [phase, setPhase] = useState("start");
+  const [qIdx, setQIdx] = useState(0);
+  const [answers, setAnswers] = useState({});
+  const [selected, setSelected] = useState(null);
+  const [fadeKey, setFadeKey] = useState(0);
+  const [dots, setDots] = useState(1);
+  const [progress, setProgress] = useState(0);
+  const [resultKey, setResultKey] = useState(null);
+  const [showResult, setShowResult] = useState(false);
+
+  useEffect(() => {
+    if (phase === "analyzing") {
+      const d = setInterval(() => setDots(v => (v % 3) + 1), 500);
+      const p = setInterval(() => setProgress(v => Math.min(v + Math.random() * 15, 95)), 200);
+      const t = setTimeout(() => {
+        const dmg = calcDamage(answers);
+        const tex = answers.texture;
+        setResultKey(`${dmg}_${tex}`);
+        setPhase("result");
+        setTimeout(() => setShowResult(true), 100);
+      }, 2500);
+      return () => { clearInterval(d); clearInterval(p); clearTimeout(t); };
+    }
+  }, [phase]);
+
+  const start = () => { setPhase("questions"); setQIdx(0); setAnswers({}); setSelected(null); setFadeKey(k => k + 1); };
+  const restart = () => { setPhase("start"); setQIdx(0); setAnswers({}); setSelected(null); setResultKey(null); setShowResult(false); setProgress(0); };
+
+  const answer = (id, val) => {
+    setSelected(val);
+    const next = { ...answers, [id]: val };
+    setTimeout(() => {
+      setAnswers(next);
+      setSelected(null);
+      if (qIdx < questions.length - 1) {
+        setQIdx(qIdx + 1);
+        setFadeKey(k => k + 1);
+      } else {
+        setAnswers(next);
+        setPhase("analyzing");
+      }
+    }, 400);
+  };
+
+  // START
+  if (phase === "start") {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 24px", background: `linear-gradient(180deg, ${C.bg} 0%, ${C.card} 100%)`, textAlign: "center" }}>
+        <div style={{ fontSize: 11, letterSpacing: 4, color: C.gold, textTransform: "uppercase", marginBottom: 8, fontWeight: 500 }}>ikue hair diagnosis</div>
+        <h1 style={{ fontSize: 28, fontWeight: 300, color: C.text, lineHeight: 1.6, margin: "16px 0", letterSpacing: 1 }}>
+          あなたの髪に<br/><span style={{ fontWeight: 600 }}>本当に必要なケア</span><br/>を見つける
+        </h1>
+        <p style={{ fontSize: 14, color: C.textSub, lineHeight: 1.8, margin: "16px 0 40px", maxWidth: 300 }}>
+          5つの質問に答えるだけ。<br/>美容師の視点で、あなたの髪に<br/>合うケアを診断します。
+        </p>
+        <button onClick={start} style={{ background: C.gold, color: C.white, border: "none", borderRadius: 100, padding: "16px 48px", fontSize: 15, fontWeight: 500, cursor: "pointer", letterSpacing: 1, boxShadow: `0 4px 20px ${C.gold}40` }}>
+          診断をはじめる
+        </button>
+        <p style={{ fontSize: 11, color: C.textSub, marginTop: 16, opacity: 0.6 }}>所要時間：約30秒</p>
+      </div>
+    );
+  }
+
+  // QUESTIONS
+  if (phase === "questions") {
+    const q = questions[qIdx];
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: C.bg }}>
+        <div style={{ padding: "24px 0 0" }}>
+          <div style={{ display: "flex", gap: 6, padding: "0 24px" }}>
+            {Array.from({ length: questions.length }).map((_, i) => (
+              <div key={i} style={{ flex: 1, height: 3, borderRadius: 2, background: i <= qIdx ? C.gold : C.goldLight, transition: "background 0.4s" }} />
+            ))}
+          </div>
+        </div>
+        <div key={fadeKey} className="fade-in" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", padding: "32px 24px" }}>
+          <div style={{ fontSize: 11, letterSpacing: 3, color: C.gold, marginBottom: 12, fontWeight: 500 }}>{q.label}</div>
+          <h2 style={{ fontSize: 22, fontWeight: 400, color: C.text, lineHeight: 1.7, margin: "0 0 8px", whiteSpace: "pre-line" }}>{q.question}</h2>
+          <p style={{ fontSize: 13, color: C.textSub, margin: "0 0 32px" }}>{q.subtext}</p>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {q.options.map(opt => (
+              <button key={opt.value} onClick={() => answer(q.id, opt.value)} style={{
+                display: "flex", alignItems: "center", gap: 14, padding: "18px 20px",
+                background: selected === opt.value ? C.gold : C.white,
+                color: selected === opt.value ? C.white : C.text,
+                border: `1px solid ${selected === opt.value ? C.gold : C.goldLight}`,
+                borderRadius: 14, fontSize: 15, cursor: "pointer", textAlign: "left",
+                transition: "all 0.3s", transform: selected === opt.value ? "scale(0.98)" : "scale(1)",
+              }}>
+                <span style={{ fontSize: 20, flexShrink: 0 }}>{opt.icon}</span>
+                <span style={{ lineHeight: 1.5 }}>{opt.text}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ANALYZING
+  if (phase === "analyzing") {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", background: C.bg, padding: 24, textAlign: "center" }}>
+        <div style={{ width: 56, height: 56, borderRadius: "50%", border: `2px solid ${C.goldLight}`, borderTopColor: C.gold, animation: "spin 1s linear infinite", marginBottom: 32 }} />
+        <p style={{ fontSize: 16, color: C.text, fontWeight: 400, margin: "0 0 8px" }}>あなたの髪質を分析中{".".repeat(dots)}</p>
+        <p style={{ fontSize: 12, color: C.textSub, margin: "0 0 24px" }}>美容師の診断ロジックで判定しています</p>
+        <div style={{ width: 200, height: 3, background: C.goldLight, borderRadius: 2, overflow: "hidden" }}>
+          <div style={{ width: `${progress}%`, height: "100%", background: C.gold, borderRadius: 2, transition: "width 0.3s" }} />
+        </div>
+      </div>
+    );
+  }
+
+  // RESULT
+  if (phase === "result" && resultKey) {
+    const r = results[resultKey];
+    const total = r.products.reduce((s, p) => s + parseInt(p.price.replace(/[¥,]/g, "")), 0);
+
+    return (
+      <div style={{ minHeight: "100vh", background: C.bg, opacity: showResult ? 1 : 0, transition: "opacity 0.6s" }}>
+        {/* Header */}
+        <div style={{ background: `linear-gradient(180deg, ${C.goldLight} 0%, ${C.bg} 100%)`, padding: "48px 24px 32px", textAlign: "center" }}>
+          <div style={{ fontSize: 11, letterSpacing: 4, color: C.gold, marginBottom: 8, fontWeight: 500 }}>YOUR HAIR TYPE</div>
+          <div style={{ display: "inline-block", background: C.gold, color: C.white, borderRadius: 100, padding: "6px 20px", fontSize: 13, fontWeight: 500, letterSpacing: 1, marginBottom: 16 }}>TYPE {r.type}</div>
+          <h1 style={{ fontSize: 26, fontWeight: 600, color: C.text, margin: "0 0 8px", letterSpacing: 1 }}>{r.name}</h1>
+          <p style={{ fontSize: 15, color: C.goldDark, fontWeight: 400, margin: 0 }}>{r.tagline}</p>
+        </div>
+
+        {/* Description */}
+        <div style={{ padding: "0 24px 32px" }}>
+          <p style={{ fontSize: 14, color: C.text, lineHeight: 2, margin: 0 }}>{r.description}</p>
+        </div>
+
+        {/* Products */}
+        <div style={{ padding: "0 24px 24px" }}>
+          <div style={{ fontSize: 11, letterSpacing: 3, color: C.gold, marginBottom: 16, fontWeight: 500 }}>RECOMMENDED CARE</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {r.products.map((p, i) => (
+              <div key={i} style={{ background: C.white, borderRadius: 16, padding: 20, border: `1px solid ${C.goldLight}` }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
+                  <span style={{ fontSize: 10, color: C.gold, fontWeight: 600, letterSpacing: 1 }}>STEP {i + 1} — {p.role}</span>
+                  <span style={{ fontSize: 14, color: C.goldDark, fontWeight: 600 }}>{p.price}</span>
+                </div>
+                <h3 style={{ fontSize: 16, fontWeight: 600, color: C.text, margin: "8px 0 6px" }}>{p.name}</h3>
+                <p style={{ fontSize: 13, color: C.textSub, lineHeight: 1.7, margin: 0 }}>{p.desc}</p>
+              </div>
+            ))}
+          </div>
+          {r.products.length > 1 && (
+            <div style={{ textAlign: "right", padding: "12px 4px 0", fontSize: 13, color: C.textSub }}>
+              合計 <span style={{ color: C.text, fontWeight: 600, fontSize: 16 }}>¥{total.toLocaleString()}</span>
+              <span style={{ fontSize: 11 }}>（税抜）</span>
+            </div>
+          )}
+        </div>
+
+        {/* Tip */}
+        <div style={{ padding: "0 24px 32px" }}>
+          <div style={{ background: C.card, borderRadius: 16, padding: 20, borderLeft: `3px solid ${C.gold}` }}>
+            <div style={{ fontSize: 11, color: C.gold, fontWeight: 600, letterSpacing: 1, marginBottom: 8 }}>美容師からのアドバイス</div>
+            <p style={{ fontSize: 13, color: C.text, lineHeight: 1.8, margin: 0 }}>{r.tip}</p>
+          </div>
+        </div>
+
+        {/* LINE CTA */}
+        <div style={{ padding: "0 24px 24px" }}>
+          <div style={{ background: `linear-gradient(135deg, ${C.text} 0%, #4A433B 100%)`, borderRadius: 20, padding: "28px 24px", textAlign: "center" }}>
+            <p style={{ fontSize: 14, color: C.goldLight, margin: "0 0 6px", lineHeight: 1.7 }}>あなた専用の</p>
+            <h3 style={{ fontSize: 18, color: C.white, fontWeight: 600, margin: "0 0 12px", lineHeight: 1.6 }}>1週間ケアプログラムを<br/>LINEでお届け</h3>
+            <p style={{ fontSize: 12, color: "#AAA299", margin: "0 0 20px", lineHeight: 1.7 }}>髪質タイプ別の具体的なケア手順<br/>＋初回限定クーポンつき</p>
+            <button style={{ background: "#06C755", color: C.white, border: "none", borderRadius: 100, padding: "16px 40px", fontSize: 15, fontWeight: 600, cursor: "pointer", letterSpacing: 0.5, display: "inline-flex", alignItems: "center", gap: 8, boxShadow: "0 4px 16px rgba(6, 199, 85, 0.3)" }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63h2.386c.349 0 .63.285.63.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.271.173-.508.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63.349 0 .631.285.631.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.281.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>
+              LINEで受け取る
+            </button>
+          </div>
+        </div>
+
+        {/* Retry */}
+        <div style={{ padding: "0 24px 48px", textAlign: "center" }}>
+          <button onClick={restart} style={{ background: "transparent", color: C.textSub, border: "none", fontSize: 13, cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 4 }}>
+            もう一度診断する
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+ReactDOM.createRoot(document.getElementById("app")).render(<App />);
+</script>
+</body>
+</html>
